@@ -1,4 +1,4 @@
-#import "@preview/ilm:3.0.0": *
+#import "@preview/ilm:3.1.0": *
 
 #set text(lang: "en")
 

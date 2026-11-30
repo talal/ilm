@@ -18,22 +18,31 @@ The category must be one of (in order):
 - Fixed: for bug fixes
 -->
 
-## [Unreleased]
+## [3.1.0] - 2026-11-30
 
 ### Changed
 
+- Simplify block `raw` styling and remove custom `figure.where(kind: raw)` wrapper for compatibility with third-party packages such as Codly
+- Use Typst defaults for lists (`list`, `enum`, `terms`) and math font
+- Bottom-align table header cells and tighten table line leading (`0.65em`)
 - Use tabular lining numerals in tables and outline page numbers
+- Allow bare URLs and bibliography DOIs to wrap cleanly at delimiters and keep bibliography entries unbreakable across pages
 - Tighten footnote entry line leading (`0.55em`)
+- Reduce page `footer-descent` from `1.25cm` to `1cm`
 - Disable ligatures (`liga: 0`) on `Lato` headings and round display/small text sizes to whole points
+- Add optional `tracking` parameter to `smallcaps` and `upper`
 
 ### Fixed
 
+- Keep numbered headings sticky with following content so they do not orphan at the bottom of a page
+- Suppress running footer on blank parity pages inserted by `pagebreak(to: "odd" / "even")`
+- Reserve a `2em` right gutter in outlines so multi-line titles do not collide with page numbers, and omit extra top spacing before the first chapter entry
+- Respect custom `page(numbering: ...)` formats and use physical page parity (`here().page()`) in the running footer
 - Scale inline and block `raw` code proportionally with surrounding text using relative `em` sizing instead of fixed `pt` values
-- Respect custom `page(numbering: ...)` formats (such as Roman numerals) in the running footer
 - Add hanging indentation to wrapped numbered headings and table of contents entries, and keep level-1 outline entries sticky with their following entry
 - Strip manual linebreaks (`\`) from headings and captions inside the running footer, table of contents, and figure outlines
 - Fix figure outline chapter separator when figures appear before the first chapter
-- Apply monospace styling in bibliography to external string links only
+- Apply monospace styling to bare URLs/DOIs only and omit external link circles inside bibliography entries
 
 ## [3.0.0] - 2026-11-07
 
@@ -232,7 +241,8 @@ The category must be one of (in order):
 
 _Initial release._
 
-[Unreleased]: https://github.com/talal/ilm/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/talal/ilm/compare/v3.1.0...HEAD
+[3.1.0]: https://github.com/talal/ilm/releases/tag/v3.1.0
 [3.0.0]: https://github.com/talal/ilm/releases/tag/v3.0.0
 [2.1.1]: https://github.com/talal/ilm/releases/tag/v2.1.1
 [2.1.0]: https://github.com/talal/ilm/releases/tag/v2.1.0

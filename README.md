@@ -10,7 +10,7 @@ images, tables, code blocks.
 
 Dynamic running footer contains the title of the chapter (top-level heading).
 
-See the [example.pdf](https://github.com/talal/ilm/blob/v3.0.0/example.pdf) file to see how it looks.
+See the [example.pdf](https://github.com/talal/ilm/blob/v3.1.0/example.pdf) file to see how it looks.
 
 ## Usage
 
@@ -30,7 +30,7 @@ show rule. If you, however, want to change an existing project to use this templ
 can add a show rule like this at the top of your file:
 
 ```typ
-#import "@preview/ilm:3.0.0": *
+#import "@preview/ilm:3.1.0": *
 
 #set text(lang: "en")
 
@@ -59,7 +59,7 @@ The template exports the `ilm` function with several named arguments (read: opti
 
 ### Options
 
-The list below shows a _brief description_ for each option. For a detailed explanation of these options, see the [example.pdf](https://github.com/talal/ilm/blob/v3.0.0/example.pdf) file.
+The list below shows a _brief description_ for each option. For a detailed explanation of these options, see the [example.pdf](https://github.com/talal/ilm/blob/v3.1.0/example.pdf) file.
 
 - `title`\
   type: [content]\

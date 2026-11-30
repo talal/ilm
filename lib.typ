@@ -5,23 +5,19 @@
   stroke: luma(200),
 )
 
-#let _fonts = (
-  serif: "Libertinus Serif",
-  sans: "Lato",
-  mono: ("IBM Plex Mono", "DejaVu Sans Mono"),
-  math: "New Computer Modern Math",
+#let _base-size = 12pt
+
+#let _spacing = (
+  compact: 0.75em,
+  list: 1.1em,
+  normal: 1.5em,
+  large: 2em,
 )
 
-#let _base-size = 12pt
-// Round display/UI sizes to integer points while keeping them proportional to `_base-size`.
-#let _pt-round(multiplier, base: _base-size) = calc.round((multiplier * base) / 1pt) * 1pt
-#let _sizes = (
-  h1: _pt-round(1.65),
-  h2: _pt-round(1.25),
-  h3: _base-size,
-  body: _base-size,
-  small: _pt-round(0.9), // used for captions and footnotes
-  spacing: 1.1em,
+#let _leading = (
+  tight: 0.55em,
+  normal: 0.65em,
+  relaxed: 0.75em, // yields a baseline distance of ~= 16.8 pt (1.40x)
 )
 
 // ══════════ Helper Functions ══════════
@@ -79,33 +75,34 @@
   }
 }
 
+// Check whether a link displays a bare URL or bibliography DOI.
+#let _is-bare-url(it) = (
+  type(it.dest) == str
+    and it.body.func() == text
+    and it.dest in (it.body.text, "https://doi.org/" + it.body.text)
+)
+
 // Render the footer content based on the footer style.
 #let _render-footer(footer) = context {
-  // Use counter parity for alternating alignment while respecting custom page numbering formats.
-  let is-odd = calc.odd(counter(page).get().first())
+  // Odd/even follows the physical PDF page index, matching `pagebreak(to: "odd" / "even")`.
+  let loc = here()
+  let is-odd = calc.odd(loc.page())
   let aln = if is-odd { right } else { left }
   let i = text(number-type: "old-style", counter(page).display())
 
   // Only get chapter info if needed.
   let chapter = none
-  let on-chapter-page = false
 
   if footer.ends-with("with-chapter") {
-    // Are we on a page that starts a chapter?
-    let target = heading.where(level: 1)
-    let n = here().page()
-    on-chapter-page = query(target).any(it => it.location().page() == n)
-
-    // Find the chapter of the section we are currently in.
-    if not on-chapter-page {
-      let current = query(target.before(here())).last(default: none)
-      if current != none and current.numbering != none {
-        let title = {
-          show linebreak: ""
-          current.body
-        }
-        chapter = text(features: (c2sc: 1, smcp: 1), tracking: 0.08em, title)
+    // Typst evaluates `footer` after the page body, so any level-1 heading on this page
+    // is already `.before(loc)`.
+    let current = query(heading.where(level: 1).before(loc)).last(default: none)
+    if current != none and current.numbering != none and current.location().page() != loc.page() {
+      let title = {
+        show linebreak: ""
+        current.body
       }
+      chapter = std.smallcaps(all: true, text(tracking: 0.08em, title))
     }
   }
 
@@ -147,24 +144,33 @@
 }
 
 // Format an outline entry's body, dot leader, and tabular lining page number.
+// Callers wrap each entry row in `pad(right: 2em, ...)` so multi-line titles stop cleanly
+// before the right-aligned page-number column; `#page#h(-2em)` projects into that gutter.
 #let _outline-inner(entry) = {
-  let page = text(number-type: "lining", number-width: "tabular", entry.page())
+  let page = box(
+    width: 2em,
+    align(right, text(number-type: "lining", number-width: "tabular", entry.page())),
+  )
   if entry.fill == none {
-    [#entry.body()#h(1fr)#sym.wj#page]
+    [#entry.body()#h(1fr)#sym.wj#page#h(-2em)]
   } else {
-    [#entry.body() #box(width: 1fr, entry.fill) #sym.wj#page]
+    [#entry.body() #box(width: 1fr, entry.fill) #sym.wj#page#h(-2em)]
   }
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
 #let _ilm-meta = state("ilm--meta", (:))
+#let _in-bib = state("ilm--in-bib", false)
 
 // ══════════ CAPS ══════════
 // Overwrite the default `smallcaps` and `upper` functions with increased spacing between
 // characters. Default tracking is 0pt.
-#let smallcaps(body, all: false) = std.smallcaps(all: all, text(tracking: 0.05em, body))
-#let upper(body) = std.upper(text(tracking: 0.05em, body))
+#let smallcaps(body, all: false, tracking: 0.05em) = std.smallcaps(
+  all: all,
+  text(tracking: tracking, body),
+)
+#let upper(body, tracking: 0.05em) = std.upper(text(tracking: tracking, body))
 
 // ══════════ Blockquote ══════════
 #let blockquote(body) = {
@@ -224,7 +230,7 @@
           1.8 * _base-size
         }
         #show std.title: set text(size: title-size)
-        #show std.title: set par(justify: false, leading: 0.65em)
+        #show std.title: set par(justify: false, leading: _leading.normal)
         #std.title(title)
 
         #if authors.len() > 0 {
@@ -346,54 +352,56 @@
 
   set page(
     paper: paper-size,
-    footer-descent: 1.25cm, // a4 paper has 2.5cm margins so footer sits 1.25cm above paper edge
+    footer-descent: 1cm, // a4 paper has 2.5cm margins so footer sits 1.5cm above paper edge (1cm below body)
     footer: if footer != none { _render-footer(footer) },
   )
 
+  // Blank filler pages inserted by `pagebreak(to: "odd" / "even")` get no header or footer.
+  show pagebreak.where(to: "odd").or(pagebreak.where(to: "even")): set page(
+    header: none,
+    footer: none,
+  )
+
   // ══════════ Typography ══════════
-  set text(font: _fonts.serif, size: _sizes.body)
+  set text(font: "Libertinus Serif", size: _base-size)
 
   set par(
     justify: true,
     linebreaks: "optimized",
-    // 0.75em yields a baseline distance of ~= 16.8 pt (1.40x).
-    leading: 0.75em, // spacing between lines (default: 0.65em)
-    spacing: 1.5em, // spacing between paragraphs (default: 1.2em)
+    leading: _leading.relaxed, // spacing between lines (default: 0.65em)
+    spacing: _spacing.normal, // spacing between paragraphs (default: 1.2em)
   )
 
   set underline(offset: 2pt)
 
   // ══════════ Headings ══════════
-  show heading: set text(font: _fonts.sans, features: (liga: 0), hyphenate: false)
+  show heading: set text(font: "Lato", features: (liga: 0), hyphenate: false)
   show heading: set block(above: 1.8em, below: 1.3em)
   show heading: it => {
     if it.numbering == none { return it }
     let num = counter(heading).display()
     let prefix = if it.supplement == [Appendix] [Appendix #num:] else { num }
-    grid(
-      columns: (auto, 1fr),
-      column-gutter: 0.5em,
-      prefix, it.body,
+    block(
+      sticky: true,
+      grid(
+        columns: (auto, 1fr),
+        column-gutter: 0.5em,
+        prefix, it.body,
+      ),
     )
   }
-  show heading.where(level: 1): set text(size: _sizes.h1)
-  show heading.where(level: 2): set text(size: _sizes.h2)
-  show heading.where(level: 3): set text(size: _sizes.h3)
+  show heading.where(level: 1): set text(size: 20pt) // ~1.65x of base-size
+  show heading.where(level: 2): set text(size: 15pt) // 1.25x of base-size
+  show heading.where(level: 3): set text(size: _base-size)
 
-  // ══════════ Lists ══════════
-  set list(indent: 1em, spacing: _sizes.spacing, marker: ([•], [–], [‣]))
-  set enum(indent: 1em, spacing: _sizes.spacing)
-  set terms(spacing: _sizes.spacing, separator: [: ])
-
-  // ══════════ Equations ══════════
-  show math.equation: set text(font: _fonts.math)
+  // ══════════ Math ══════════
   set math.equation(numbering: n => [(#_chapter-num(n))])
 
   // ══════════ Figures ══════════
   set figure(gap: 1.2em, numbering: _chapter-num)
-  show figure: set block(spacing: 2em)
+  show figure: set block(spacing: _spacing.large)
   show figure.caption: it => {
-    set text(size: _sizes.small)
+    set text(size: 11pt)
     if it.numbering != none {
       strong[#it.supplement #context it.counter.display(it.numbering)#it.separator]
     } else if it.supplement != none {
@@ -403,16 +411,17 @@
   }
 
   // ══════════ Tables ══════════
-  show table: set par(justify: false)
+  show table: set par(justify: false, leading: _leading.normal)
   show table: set text(hyphenate: false, number-type: "lining", number-width: "tabular")
   set table(
     inset: 7pt, // increase cell padding (default: 5pt)
     stroke: (0.5pt + _colors.stroke),
   )
+  show table.cell.where(y: 0): set align(bottom)
   show table.cell.where(y: 0): smallcaps
 
   show figure.where(kind: table): set block(breakable: true)
-  show figure.where(kind: table): set figure(gap: 0.75em)
+  show figure.where(kind: table): set figure(gap: _spacing.compact)
   show figure.where(kind: table): set figure.caption(position: top)
 
   // ══════════ Code ══════════
@@ -420,7 +429,7 @@
   // Typst defaults raw elements to 0.8em of surrounding text; `1.25em` cancels that
   // built-in reduction so inline/block raw sizes below scale proportionally everywhere.
   show raw: set text(
-    font: _fonts.mono,
+    font: ("IBM Plex Mono", "DejaVu Sans Mono"),
     size: 1.25em,
     features: (
       calt: 1, // contextual alternates (ligatures)
@@ -453,46 +462,17 @@
     h(x-pad)
   }
 
-  // Display block code with padding.
-  show raw.where(block: true): set par(leading: 0.65em) // spacing between lines
-  show raw.where(block: true): set text(size: 0.75em) // use slightly smaller size than inline code
-  show raw.where(block: true): set block(
-    width: 100%,
-    breakable: true,
-    inset: (left: 0.5em),
-    spacing: 2em,
-  )
-
-  // Figure code listing styling (Editorial Top & Bottom Rules).
-  show figure.where(kind: raw): it => block(
-    width: 100%,
-    breakable: true,
-    {
-      if it.has("caption") and it.caption != none {
-        it.caption
-        v(0.75em, weak: true) // use same caption gap as tables
-      }
-      line(length: 100%, stroke: 0.5pt + _colors.stroke)
-      v(1em, weak: true)
-      {
-        show raw.where(block: true): set block(spacing: 0pt)
-        it.body
-      }
-      v(1em, weak: true)
-      line(length: 100%, stroke: 0.5pt + _colors.stroke)
-    },
-  )
+  // Keep block code styling minimal so third-party packages (e.g. Codly) work without conflict.
+  show raw.where(block: true): set par(leading: _leading.normal)
+  show raw.where(block: true): set text(size: 0.75em)
 
   // ══════════ Outlines ══════════
   show outline: set heading(outlined: true)
   set outline.entry(fill: pad(left: 0.25em, right: 1em, repeat(gap: 0.5em)[.]))
   // Table of contents only: bold chapter entries without dot leaders, and appendix
   // entries labelled "Appendix A:" instead of a bare number.
-  show outline.where(target: selector(heading)): it => {
+  show outline.where(target: selector(heading)): it => context {
     set heading(outlined: false, bookmarked: true)
-    show outline.entry.where(level: 1): set outline.entry(fill: none)
-    show outline.entry.where(level: 1): set block(above: 1.7em, sticky: true)
-    show outline.entry.where(level: 1): set text(weight: "bold")
     show outline.entry: entry => {
       show linebreak: ""
       let inner = _outline-inner(entry)
@@ -501,9 +481,18 @@
       } else if entry.element.supplement == [Appendix] {
         entry.indented(none, [Appendix ] + entry.prefix() + [: ] + inner)
       } else {
-        entry.indented(entry.prefix(), inner, gap: 0.75em)
+        entry.indented(entry.prefix(), inner, gap: _spacing.compact)
       }
-      link(entry.element.location(), body)
+      link(entry.element.location(), pad(right: 2em, body))
+    }
+    show outline.entry.where(level: 1): set outline.entry(fill: none)
+    show outline.entry.where(level: 1): set block(sticky: true)
+    show outline.entry.where(level: 1): set text(weight: "bold")
+    let first-h1 = query(heading.where(level: 1, outlined: true)).first(default: none)
+    let first-loc = if first-h1 != none { first-h1.location() }
+    show outline.entry.where(level: 1): entry => {
+      let has-prev = first-loc != none and first-loc != entry.element.location()
+      block(above: if has-prev { 1.7em } else { 0pt }, entry)
     }
     it
   }
@@ -514,48 +503,62 @@
     context {
       show linebreak: ""
       let loc = entry.element.location()
-      let prev = query(figure.where(kind: entry.element.kind).before(loc)).at(-2, default: none)
+      let prev = query(figure.where(kind: entry.element.kind).before(loc, inclusive: false)).last(
+        default: none,
+      )
       if prev != none {
         let ch-between = query(heading.where(level: 1).after(prev.location()).before(loc))
-        // Include body leading (0.75em) because `weak: true` collapses against it.
+        // Include body leading because `weak: true` collapses against it.
         if ch-between.len() > 0 {
-          v(0.75em + _sizes.spacing, weak: true)
+          v(_leading.relaxed + _spacing.list, weak: true)
         }
       }
-      link(loc, entry.indented(entry.prefix(), _outline-inner(entry)))
+      link(loc, pad(right: 2em, entry.indented(entry.prefix(), _outline-inner(entry))))
     }
   }
 
   // ══════════ Bibliography ══════════
   show bibliography: it => {
     pagebreak(weak: true)
-    set par(leading: 0.65em)
-    show link: l => if type(l.dest) == str {
-      text(font: _fonts.mono, size: 0.8em, l)
-    } else {
-      l
-    }
+    set par(leading: _leading.normal)
+    show block.where(above: auto): set block(breakable: false)
+    _in-bib.update(true)
     it
+    _in-bib.update(false)
   }
 
   // ══════════ Links ══════════
-  // NOTE: put this after outline and bibliography so their links don't get the circle styling.
-  // Show a small maroon circle next to external links.
+  // Monospace bare URLs/DOIs with soft break points, and show a small maroon circle next to
+  // external links (excluding bibliography entries).
   show link: it => {
-    it
+    if type(it.dest) != str { return it }
+    let is-bare = _is-bare-url(it)
+    if is-bare {
+      let broken = it.body.text.replace(regex("[:/._-]"), m => m.text + sym.zws)
+      if broken != it.body.text {
+        return link(it.dest, text(font: ("IBM Plex Mono", "DejaVu Sans Mono"), size: 0.8em, broken))
+      }
+    }
+    if is-bare {
+      text(font: ("IBM Plex Mono", "DejaVu Sans Mono"), size: 0.8em, it)
+    } else {
+      it
+    }
     // Only string destinations get a circle. Other destinations such as internal labels
     // or labels generated by third-party packages don't.
-    if external-link-circle and type(it.dest) == str {
-      sym.wj
-      h(1.6pt)
-      sym.wj
-      super(box(height: 3.8pt, circle(radius: 1.2pt, stroke: 0.7pt + _colors.external-link)))
+    if external-link-circle {
+      context if not _in-bib.get() {
+        sym.wj
+        h(1.6pt)
+        sym.wj
+        super(box(height: 3.8pt, circle(radius: 1.2pt, stroke: 0.7pt + _colors.external-link)))
+      }
     }
   }
 
   // ══════════ Footnotes ══════════
-  show footnote.entry: set text(size: _sizes.small)
-  show footnote.entry: set par(leading: 0.55em)
+  show footnote.entry: set text(size: 11pt) // 0.9x of base-size
+  show footnote.entry: set par(leading: _leading.tight)
 
   // ══════════ Main Body ══════════
   // Wrap `body` in curly braces so that it has its own context. This way show/set rules
