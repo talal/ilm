@@ -325,6 +325,8 @@
   // - "page-number-left": left-aligned page number only
   // - "page-number-right": right-aligned page number only
   footer: "page-number-alternate-with-chapter",
+  //Custom appendix prefix
+  appendix-prefix: [Appendix],
   // The content of your work.
   body,
 ) = {
@@ -380,7 +382,7 @@
   show heading: it => {
     if it.numbering == none { return it }
     let num = counter(heading).display()
-    let prefix = if it.supplement == [Appendix] [Appendix #num:] else { num }
+    let prefix = if it.supplement == [Appendix] [#appendix-prefix #num:] else { num }
     block(
       sticky: true,
       grid(
@@ -470,7 +472,8 @@
   show outline: set heading(outlined: true)
   set outline.entry(fill: pad(left: 0.25em, right: 1em, repeat(gap: 0.5em)[.]))
   // Table of contents only: bold chapter entries without dot leaders, and appendix
-  // entries labelled "Appendix A:" instead of a bare number.
+  // entries labelled "{appendix-prefix} A:" instead of a bare number.
+  // appendix-prefix is "Appendix" by default and can be customized in ilm function using the appendix-default argument
   show outline.where(target: selector(heading)): it => context {
     set heading(outlined: false, bookmarked: true)
     show outline.entry: entry => {
@@ -479,7 +482,7 @@
       let body = if entry.prefix() == none {
         entry.indented(none, inner)
       } else if entry.element.supplement == [Appendix] {
-        entry.indented(none, [Appendix ] + entry.prefix() + [: ] + inner)
+        entry.indented(none, [#appendix-prefix ] + entry.prefix() + [: ] + inner)
       } else {
         entry.indented(entry.prefix(), inner, gap: _spacing.compact)
       }
